@@ -56,64 +56,71 @@ const generateUploadSignature = async (req, res) => {
 
 const saveVideoMetadata = async (req, res) => {
   try {
-    const {
-      problemId,
-      cloudinaryPublicId,
-      secureUrl,
-      duration,
-    } = req.body;
-
+    const { problemId, cloudinaryPublicId } = req.body;
     const userId = req.result._id;
 
-    // Verify the upload with Cloudinary
+    if (!problemId || !cloudinaryPublicId) {
+      return res.status(400).json({
+        error: 'Problem ID and Cloudinary public ID are required'
+      });
+    }
+
+    const problem = await Problem.findById(problemId);
+
+    if (!problem) {
+      return res.status(404).json({
+        error: 'Problem not found'
+      });
+    }
+
+    // Fetch verified video details from Cloudinary
     const cloudinaryResource = await cloudinary.api.resource(
       cloudinaryPublicId,
       { resource_type: 'video' }
     );
 
-    if (!cloudinaryResource) {
-      return res.status(400).json({ error: 'Video not found on Cloudinary' });
+    if (!cloudinaryResource || !cloudinaryResource.secure_url) {
+      return res.status(400).json({
+        error: 'Video not found on Cloudinary'
+      });
     }
 
-    // Check if video already exists for this problem and user
+    // Only one video per problem and user
     const existingVideo = await SolutionVideo.findOne({
       problemId,
-      userId,
-      cloudinaryPublicId
+      userId
     });
 
     if (existingVideo) {
-      return res.status(409).json({ error: 'Video already exists' });
+      return res.status(409).json({
+        error: 'A video already exists for this problem. Delete the existing video first.'
+      });
     }
 
-    // const thumbnailUrl = cloudinary.url(cloudinaryResource.public_id, {
-    // resource_type: 'image',  
-    // transformation: [
-    // { width: 400, height: 225, crop: 'fill' },
-    // { quality: 'auto' },
-    // { start_offset: 'auto' }  
-    // ],
-    // format: 'jpg'
-    // });
+    // Generate JPG thumbnail from the uploaded video
+    const thumbnailUrl = cloudinary.url(cloudinaryResource.public_id, {
+      resource_type: 'video',
+      format: 'jpg',
+      transformation: [
+        { width: 400, height: 225, crop: 'fill' },
+        { quality: 'auto' }
+      ]
+    });
 
-    const thumbnailUrl = cloudinary.url(cloudinaryResource.public_id,{resource_type: "video"})
-
-// https://cloudinary.com/documentation/video_effects_and_enhancements#video_thumbnails
-    // Create video solution record
     const videoSolution = await SolutionVideo.create({
       problemId,
       userId,
       cloudinaryPublicId,
-      secureUrl,
-      duration: cloudinaryResource.duration || duration,
+      secureUrl: cloudinaryResource.secure_url,
+      duration: cloudinaryResource.duration || 0,
       thumbnailUrl
     });
 
-
-    res.status(201).json({
+    return res.status(201).json({
       message: 'Video solution saved successfully',
       videoSolution: {
         id: videoSolution._id,
+        secureUrl: videoSolution.secureUrl,
         thumbnailUrl: videoSolution.thumbnailUrl,
         duration: videoSolution.duration,
         uploadedAt: videoSolution.createdAt
@@ -122,7 +129,16 @@ const saveVideoMetadata = async (req, res) => {
 
   } catch (error) {
     console.error('Error saving video metadata:', error);
-    res.status(500).json({ error: 'Failed to save video metadata' });
+
+    if (error.http_code === 404) {
+      return res.status(404).json({
+        error: 'Video not found on Cloudinary'
+      });
+    }
+
+    return res.status(500).json({
+      error: 'Failed to save video metadata'
+    });
   }
 };
 

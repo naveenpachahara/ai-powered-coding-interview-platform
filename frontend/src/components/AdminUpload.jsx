@@ -60,10 +60,8 @@ function AdminUpload(){
     
           // Step 4: Save video metadata to backend
           const metadataResponse = await axiosClient.post('/video/save', {
-            problemId:problemId,
-            cloudinaryPublicId: cloudinaryResult.public_id,
-            secureUrl: cloudinaryResult.secure_url,
-            duration: cloudinaryResult.duration,
+            problemId,
+            cloudinaryPublicId: cloudinaryResult.public_id
           });
     
           setUploadedVideo(metadataResponse.data.videoSolution);
