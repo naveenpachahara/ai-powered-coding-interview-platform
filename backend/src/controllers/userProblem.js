@@ -2,7 +2,8 @@ const {getLanguageById,submitBatch,submitToken} = require("../utils/problemUtili
 const Problem = require("../models/problem");
 const User = require("../models/user");
 const Submission = require("../models/submission");
-const SolutionVideo = require("../models/solutionVideo")
+const SolutionVideo = require("../models/solutionVideo");
+const cloudinary = require("cloudinary").v2;
 
 const createProblem = async (req,res)=>{
    
@@ -181,7 +182,14 @@ const getProblemById = async(req,res)=>{
     
    const responseData = {
     ...getProblem.toObject(),
-    secureUrl:videos.secureUrl,
+    secureUrl: cloudinary.url(videos.cloudinaryPublicId, {
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      resource_type: "video",
+      secure: true,
+      format: "mp4",
+      video_codec: "h264",
+      quality: "auto"
+    }),
     thumbnailUrl : videos.thumbnailUrl,
     duration : videos.duration,
    } 

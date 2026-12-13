@@ -138,7 +138,7 @@ const Editorial = ({ secureUrl, thumbnailUrl }) => {
         ref={videoRef}
         src={secureUrl}
         poster={thumbnailUrl}
-        preload="metadata"
+        preload="none"
         playsInline
         onClick={togglePlayPause}
         onLoadedMetadata={handleLoadedMetadata}
